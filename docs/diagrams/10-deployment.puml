@@ -1,0 +1,39 @@
+@startuml deployment
+!include _style.iuml
+title Развёртывание прототипа (UML deployment, Docker Compose)
+
+actor "Пользователь" as U
+
+node "Устройство пользователя" as Device {
+  node "Браузер" as Browser {
+    artifact "Веб-клиент\nHTML · CSS · JS" as SPA
+  }
+}
+
+node "Сервер или ПК\n(Windows / Linux, Docker Engine)" as Host {
+  node "Docker Compose: проект kvartal" as Compose {
+    node "nginx\n<<container>>\nnginx:1.27-alpine" as Nginx {
+      artifact "nginx.conf" as Conf
+    }
+    node "api\n<<container>>\nalpine:3.22" as Api {
+      artifact "бинарник api\n(Go, статическая сборка)" as Bin
+    }
+    node "db\n<<container>>\npostgres:16-alpine" as Db {
+      database "rental\nrental_test" as Pg
+    }
+    storage "том pgdata" as Vol
+    storage "том uploads\n(фотографии)" as Up
+  }
+  folder "./frontend\n./api/openapi.yaml" as Static
+}
+
+U -- Browser
+Browser --> Nginx : HTTP :8080 → :80
+Nginx --> Api : HTTP :8080\nсеть kvartal_default
+Api --> Db : TCP :5432 (SQL)
+Db -- Vol : /var/lib/postgresql/data
+Api -- Up : /data/uploads (запись)
+Nginx ..> Up : /uploads/* (чтение)
+Nginx ..> Static : bind mount (только чтение)
+SPA ..> Nginx : загружается с
+@enduml

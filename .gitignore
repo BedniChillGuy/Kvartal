@@ -1,0 +1,16 @@
+# Go
+*.exe
+*.out
+coverage.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+loadtest/results*
+
+# Окружение и IDE
+.env
+.idea/
+.vscode/
+.DS_Store

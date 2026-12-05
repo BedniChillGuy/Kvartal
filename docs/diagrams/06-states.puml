@@ -1,0 +1,50 @@
+@startuml states
+!include _style.iuml
+title Жизненный цикл заявки, договора и платежа
+
+state "Заявка" as App {
+  state "На рассмотрении\n(pending)" as Pending
+  state "Одобрена\n(approved)" as Approved
+  state "Отклонена\n(rejected)" as Rejected
+  [*] --> Pending : арендатор подал заявку
+  Pending --> Approved : арендодатель одобрил
+  Pending --> Rejected : арендодатель отклонил
+  Pending --> Rejected : одобрена другая заявка\nна этот же объект
+  Approved --> [*]
+  Rejected --> [*]
+}
+
+state "Договор аренды" as Lease {
+  state "Действует\n(active)" as Active
+  state "Завершён\n(finished)" as Finished
+  [*] --> Active
+  Active --> Finished : наступила дата окончания
+  Finished --> [*]
+}
+
+state "Платёж" as Payment {
+  state "Ожидается" as Due
+  state "Просрочен" as Overdue
+  state "Оплачен" as Paid
+  [*] --> Due
+  Due --> Overdue : прошёл срок оплаты
+  Due --> Paid : арендатор отметил оплату
+  Overdue --> Paid : арендатор отметил оплату
+  Paid --> [*]
+}
+
+state "Заявка на ремонт" as Maint {
+  state "Новая\n(new)" as MNew
+  state "В работе\n(in_progress)" as MWork
+  state "Выполнена\n(done)" as MDone
+  [*] --> MNew : арендатор сообщил о поломке
+  MNew --> MWork : арендодатель взял в работу
+  MNew --> MDone
+  MWork --> MDone : работа выполнена
+  MDone --> [*]
+}
+
+Approved --> Lease : в той же транзакции создаются\nдоговор и график платежей
+Lease --> Payment : по одному платежу\nна каждый месяц срока
+Lease --> Maint : пока договор действует
+@enduml

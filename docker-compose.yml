@@ -1,0 +1,59 @@
+# Запуск всей системы: docker compose up --build
+# Затем откройте http://localhost:8080
+
+# Имя проекта задано явно: по умолчанию Compose берёт имя папки,
+# а кириллическое название «Курсовая» он не принимает.
+name: kvartal
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: rental
+      POSTGRES_USER: rental
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-rental}
+    volumes:
+      - pgdata:/var/lib/postgresql/data # данные переживают перезапуск контейнера (НФТ-4)
+      - ./db/init:/docker-entrypoint-initdb.d:ro # создаёт базу rental_test для тестов
+    ports:
+      # Порт 5433 на компьютере → 5432 в контейнере. Нужен для интеграционных тестов;
+      # 5433, а не 5432 — чтобы не конфликтовать с локально установленной PostgreSQL.
+      # В продакшене порт базы наружу не публикуют.
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rental -d rental"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://rental:${DB_PASSWORD:-rental}@db:5432/rental?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      PORT: "8080"
+      DEMO_DATA: ${DEMO_DATA:-true} # при пустой базе создать демо-данные с фотографиями
+    volumes:
+      - uploads:/data/uploads # загруженные фотографии
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./api:/usr/share/nginx/openapi:ro
+      - uploads:/usr/share/nginx/uploads:ro # фотографии раздаёт Nginx, а не Go-сервер
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:

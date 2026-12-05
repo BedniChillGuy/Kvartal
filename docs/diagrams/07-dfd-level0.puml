@@ -1,0 +1,25 @@
+@startuml dfd-level0
+!include _style.iuml
+title DFD, уровень 0 (контекстная диаграмма)
+left to right direction
+skinparam rectangle {
+  BackgroundColor #F4F6FA
+  BorderColor #44526A
+}
+
+rectangle "Арендатор" as Tenant
+rectangle "Арендодатель" as Landlord
+usecase "0\nСистема управления\nарендой «Квартал»" as P0
+
+Tenant --> P0 : учётные данные,\nпараметры поиска,\nзаявка, отметка об оплате
+P0 --> Tenant : список и карточки объектов,\nстатус заявки,\nдоговор и график платежей
+Landlord --> P0 : учётные данные,\nданные объекта,\nрешение по заявке
+P0 --> Landlord : заявки с контактами арендатора,\nдоговоры, поступление оплаты
+
+legend right
+  Нотация Йордона — Де Марко:
+  прямоугольник — внешняя сущность,
+  эллипс — процесс,
+  стрелка — поток данных
+endlegend
+@enduml

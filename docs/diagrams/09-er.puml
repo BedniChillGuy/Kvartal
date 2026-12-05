@@ -1,0 +1,113 @@
+@startuml er
+!include _style.iuml
+title ER-диаграмма базы данных (PostgreSQL)
+hide circle
+skinparam linetype ortho
+
+entity "users\nпользователи" as users {
+  * id : bigserial <<PK>>
+  --
+  * email : text <<UNIQUE>>
+  * password_hash : text
+  * full_name, phone : text
+  * role : text (tenant | landlord | admin)
+  * is_blocked : boolean
+  * created_at : timestamptz
+}
+
+entity "properties\nобъекты" as properties {
+  * id : bigserial <<PK>>
+  --
+  * owner_id : bigint <<FK users>>
+  * title, description : text
+  * kind : text (apartment | room | house)
+  * city, address : text
+  * rooms : int · area_m2 : numeric
+    floor : int
+  * price_month : int
+  * is_active : boolean
+  * created_at, updated_at
+}
+
+entity "property_photos\nфотографии" as photos {
+  * id : bigserial <<PK>>
+  --
+  * property_id : bigint <<FK>>
+  * file_name : text
+  * position : int
+}
+
+entity "favorites\nизбранное" as favorites {
+  * user_id : bigint <<PK, FK>>
+  * property_id : bigint <<PK, FK>>
+  --
+  * created_at
+}
+
+entity "applications\nзаявки" as applications {
+  * id : bigserial <<PK>>
+  --
+  * property_id : bigint <<FK>>
+  * tenant_id : bigint <<FK users>>
+  * desired_start : date · months : int
+  * status : text (pending | approved | rejected)
+    message : text
+  * created_at · decided_at
+}
+
+entity "leases\nдоговоры" as leases {
+  * id : bigserial <<PK>>
+  --
+  * application_id : bigint <<FK, UNIQUE>>
+  * property_id, tenant_id : bigint <<FK>>
+  * start_date, end_date : date
+  * price_month : int
+  * status : text (active | finished)
+}
+
+entity "payments\nплатежи" as payments {
+  * id : bigserial <<PK>>
+  --
+  * lease_id : bigint <<FK>>
+  * due_date : date · amount : int
+    paid_at : timestamptz
+}
+
+entity "reviews\nотзывы" as reviews {
+  * id : bigserial <<PK>>
+  --
+  * lease_id : bigint <<FK, UNIQUE>>
+  * property_id, author_id : bigint <<FK>>
+  * rating : int (1–5)
+    text : text
+}
+
+entity "maintenance_requests\nзаявки на ремонт" as maint {
+  * id : bigserial <<PK>>
+  --
+  * lease_id : bigint <<FK>>
+  * title : text
+    description : text
+  * status : text (new | in_progress | done)
+}
+
+entity "notifications\nуведомления" as notes {
+  * id : bigserial <<PK>>
+  --
+  * user_id : bigint <<FK>>
+  * text, link : text
+  * is_read : boolean
+}
+
+users ||--o{ properties : владеет
+properties ||--o{ photos : фото
+users ||--o{ favorites
+properties ||--o{ favorites
+users ||--o{ applications : подаёт
+properties ||--o{ applications : получает
+applications ||--o| leases : основание
+leases ||--|{ payments : график
+leases ||--o| reviews : отзыв
+leases ||--o{ maint : ремонт
+users ||--o{ notes : получает
+@enduml

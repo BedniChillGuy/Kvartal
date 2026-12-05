@@ -1,0 +1,59 @@
+@startuml sequence-approve
+!include _style.iuml
+title Одобрение заявки: последовательность вызовов (ФТ-10, ФТ-11)
+autonumber
+
+actor "Арендодатель" as L
+participant "Веб-клиент" as UI
+participant "Nginx" as N
+participant "Middleware\nJWT + роль" as MW
+participant "application\nHandler" as H
+participant "application\nService" as S
+participant "PgStore\n(pgTx)" as R
+database "PostgreSQL" as DB
+
+L -> UI : «Одобрить» и подтверждение
+UI -> N : POST /api/applications/{id}/approve\nAuthorization: Bearer JWT
+N -> MW : проксирование
+MW -> MW : проверить подпись и срок токена,\nроль = landlord
+MW -> H : Approve
+H -> S : Approve(ctx, пользователь, id)
+S -> R : InTx(функция)
+R -> DB : BEGIN
+S -> R : LockApplication(id)
+R -> DB : SELECT … FROM properties … FOR UPDATE
+note right of DB
+  Сначала блокируется объект, потом заявка:
+  одобрения заявок на один объект
+  выполняются строго по очереди (НФТ-4)
+end note
+R -> DB : SELECT … FROM applications … FOR UPDATE
+R --> S : заявка, владелец объекта, цена
+
+alt объект принадлежит другому арендодателю
+  S --> R : ошибка «чужая заявка»
+  R -> DB : ROLLBACK
+  H --> UI : 403 Forbidden
+else заявка уже рассмотрена
+  S --> R : ошибка «уже рассмотрена»
+  R -> DB : ROLLBACK
+  H --> UI : 409 Conflict
+else заявка на рассмотрении
+  S -> S : BuildSchedule(начало, месяцев, цена)
+  S -> R : SetStatus(approved)
+  S -> R : CreateLease(договор)
+  S -> R : CreatePayments(график)
+  S -> R : DeactivateProperty(объект)
+  S -> R : RejectOtherPending(объект)
+  R -> DB : COMMIT
+  S --> H : договор, число платежей
+  S ->> S : уведомить арендатора и отклонённых\n(notify, после COMMIT)
+  H --> UI : 200 OK {lease_id, payments}
+  UI --> L : «Договор № … создан»
+end
+
+note over S, DB
+  Если любой шаг вернул ошибку, InTx делает ROLLBACK:
+  ни одно изменение не сохраняется (НФТ-3)
+end note
+@enduml

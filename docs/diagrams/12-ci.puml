@@ -1,0 +1,24 @@
+@startuml ci
+!include _style.iuml
+title Конвейер CI (GitHub Actions, .github/workflows/ci.yml)
+
+start
+:push или pull request в ветку main;
+fork
+  :Задание «backend»;
+  :установка Go 1.26;
+  :gofmt и go vet;
+  :go test ./... — модульные тесты;
+  :интеграционный тест\nс сервисом PostgreSQL 16;
+fork again
+  :Задание «docker»;
+  :docker build ./backend;
+  :проверка docker compose config;
+end fork
+if (все шаги успешны?) then (да)
+  :зелёный статус в pull request,\nможно сливать;
+else (нет)
+  :красный статус,\nошибка видна в журнале шага;
+endif
+stop
+@enduml

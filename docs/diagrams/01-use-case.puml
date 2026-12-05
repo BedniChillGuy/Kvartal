@@ -1,0 +1,62 @@
+@startuml use-case
+!include _style.iuml
+title Диаграмма вариантов использования (UML)
+left to right direction
+
+actor "Гость" as Guest
+actor "Арендатор" as Tenant
+actor "Арендодатель" as Landlord
+actor "Администратор" as Admin
+Guest <|-- Tenant
+Guest <|-- Landlord
+
+rectangle "Система управления арендой «Квартал»" {
+  usecase "Регистрация и вход\n(ФТ-1, ФТ-2)" as UC1
+  usecase "Поиск объектов\n(ФТ-4)" as UC3
+  usecase "Просмотр объекта,\nфото и отзывов (ФТ-5)" as UC4
+
+  usecase "Избранное" as UCF
+  usecase "Подача заявки\n(ФТ-8)" as UC5
+  usecase "Отметка об оплате\n(ФТ-13)" as UC8
+  usecase "Заявка на ремонт\n(ФТ-15)" as UC15
+  usecase "Отзыв об объекте\n(ФТ-16)" as UC16
+
+  usecase "Договор и график\nплатежей (ФТ-12)" as UC7
+  usecase "Уведомления\n(ФТ-17)" as UC17
+
+  usecase "Управление объектами\nи фото (ФТ-6, 7, 14)" as UC9
+  usecase "Рассмотрение заявки\n(ФТ-10)" as UC10
+  usecase "Формирование договора\nи графика (ФТ-11)" as UC11
+  usecase "Обработка заявок\nна ремонт" as UC15b
+
+  usecase "Блокировка пользователей,\nмодерация (ФТ-18)" as UC18
+}
+
+Guest -- UC1
+Guest -- UC3
+Guest -- UC4
+
+Tenant -- UCF
+Tenant -- UC5
+Tenant -- UC8
+Tenant -- UC15
+Tenant -- UC16
+Tenant -- UC7
+Tenant -- UC17
+
+UC7 -- Landlord
+UC17 -- Landlord
+UC9 -- Landlord
+UC10 -- Landlord
+UC15b -- Landlord
+UC10 ..> UC11 : <<include>>
+
+UC18 -- Admin
+
+' Скрытые связи раскладывают варианты в две колонки: слева — гостя и арендатора, справа — арендодателя.
+UC1 -[hidden]-> UC9
+UC5 -[hidden]-> UC10
+UC8 -[hidden]-> UC15b
+UC16 -[hidden]-> UC18
+UCF -[hidden]-> UC7
+@enduml

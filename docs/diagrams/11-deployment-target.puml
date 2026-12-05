@@ -1,0 +1,41 @@
+@startuml deployment-target
+!include _style.iuml
+title Целевая инфраструктура при росте нагрузки (не реализуется в прототипе)
+
+actor "Пользователи" as U
+
+cloud "Облако / дата-центр" {
+  node "Балансировщик нагрузки\n(Nginx / облачный LB, TLS)" as LB
+  node "Сервер приложений 1" as A1 {
+    artifact "api" as Api1
+  }
+  node "Сервер приложений 2…N" as A2 {
+    artifact "api" as Api2
+  }
+  node "Кластер PostgreSQL" as PgCluster {
+    database "основной\n(запись)" as Primary
+    database "реплика\n(чтение, поиск)" as Replica
+  }
+  storage "Объектное хранилище\n(фото объектов, ФТ-14)" as S3
+  node "Почтовый сервис\n(уведомления, ФТ-17)" as Mail
+  node "Мониторинг\n(метрики, журналы)" as Mon
+}
+
+U --> LB : HTTPS
+LB --> Api1
+LB --> Api2
+Api1 --> Primary
+Api2 --> Primary
+Api1 ..> Replica : поиск
+Api2 ..> Replica : поиск
+Primary --> Replica : потоковая репликация
+Api1 ..> S3
+Api1 ..> Mail
+Api1 ..> Mon
+
+note bottom of A2
+  API-сервер не хранит состояние сессии (JWT),
+  поэтому экземпляры добавляются без изменения кода —
+  горизонтальное масштабирование
+end note
+@enduml

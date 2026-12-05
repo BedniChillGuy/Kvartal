@@ -1,0 +1,80 @@
+@startuml dfd-level1
+!include _style.iuml
+title DFD, уровень 1 (детализация процесса 0)
+hide stereotype
+skinparam rectangle<<entity>> {
+  BackgroundColor #F4F6FA
+  BorderColor #44526A
+}
+skinparam rectangle<<store>> {
+  BackgroundColor #E3F6EC
+  BorderColor #12965A
+  RoundCorner 0
+}
+
+rectangle "Арендатор" <<entity>> as Tenant
+rectangle "Арендодатель" <<entity>> as Landlord
+
+usecase "1\nАутентификация" as P1
+usecase "2\nУправление\nобъектами" as P2
+usecase "3\nПоиск\nобъектов" as P3
+usecase "4\nОбработка\nзаявок" as P4
+usecase "5\nУчёт договоров\nи платежей" as P5
+usecase "6\nСопровождение:\nремонт, отзывы" as P6
+rectangle "Администратор" <<entity>> as Admin
+usecase "7\nАдминистрирование" as P7
+
+rectangle "D1 | Пользователи" <<store>> as D1
+rectangle "D2 | Объекты" <<store>> as D2
+rectangle "D3 | Заявки" <<store>> as D3
+rectangle "D4 | Договоры" <<store>> as D4
+rectangle "D5 | Платежи" <<store>> as D5
+rectangle "D6 | Отзывы, ремонт" <<store>> as D6
+rectangle "D7 | Фото (файлы)" <<store>> as D7
+
+' Верхний ряд: внешние сущности, средний — процессы, нижний — хранилища.
+Tenant -down-> P1 : почта, пароль
+Landlord -down-> P1 : почта, пароль
+P1 -down-> D1 : пользователь
+
+Tenant -down-> P3 : фильтры
+P3 -up-> Tenant : результаты поиска
+D2 -up-> P3 : активные объекты
+
+Landlord -down-> P2 : данные объекта
+P2 -down-> D2 : объект
+
+Tenant -down-> P4 : заявка
+Landlord -down-> P4 : решение
+P4 -up-> Landlord : заявки с контактами
+P4 -down-> D3 : заявка, статус
+P4 -down-> D2 : снять с публикации
+P4 -down-> D4 : договор
+P4 -down-> D5 : график
+
+Tenant -down-> P5 : отметка об оплате
+P5 -up-> Tenant : договор и график
+P5 -up-> Landlord : поступление оплаты
+D4 -up-> P5 : договоры
+P5 -down-> D5 : дата оплаты
+
+Landlord -down-> P2 : фотографии
+P2 -down-> D7 : файлы
+
+Tenant -down-> P6 : поломка, отзыв
+P6 -down-> D6 : заявка, отзыв
+P6 -up-> Landlord : заявки на ремонт
+Landlord -down-> P6 : статус ремонта
+D4 -up-> P6 : договор
+
+Admin -down-> P7 : блокировка, модерация
+P7 -down-> D1 : is_blocked
+P7 -down-> D2 : снять объявление
+
+legend right
+  Прямоугольник — внешняя сущность,
+  эллипс — процесс,
+  зелёный блок — хранилище данных (D1–D7),
+  стрелка — поток данных
+endlegend
+@enduml

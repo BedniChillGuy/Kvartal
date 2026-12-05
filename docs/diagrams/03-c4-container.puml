@@ -1,0 +1,26 @@
+@startuml c4-container
+!include <C4/C4_Container>
+title Контейнеры системы (C4, уровень 2)
+LAYOUT_LEFT_RIGHT()
+
+Person(tenant, "Арендатор", "")
+Person(landlord, "Арендодатель", "")
+Person(admin, "Администратор", "")
+
+System_Boundary(kvartal, "Квартал") {
+  Container(spa, "Веб-клиент", "HTML, CSS, JavaScript (ES-модули)", "Каталог с фильтрами и фото, карточка объекта, кабинеты арендатора, арендодателя и администратора")
+  Container(nginx, "Nginx", "nginx 1.27", "Единая точка входа: раздаёт файлы веб-клиента и проксирует /api/* на API-сервер")
+  Container(api, "API-сервер", "Go 1.26, net/http, pgx", "REST API, 34 метода. Модули: auth, property, application, lease, review, maintenance, notify, admin. JWT, роли, проверка владельцев")
+  ContainerDb(db, "База данных", "PostgreSQL 16", "10 таблиц: пользователи, объекты, заявки, договоры, платежи, отзывы, ремонт, уведомления")
+  ContainerDb(files, "Хранилище фото", "Docker-том uploads", "Файлы фотографий объектов")
+}
+
+Rel(tenant, spa, "Пользуется", "HTTPS")
+Rel(landlord, spa, "Пользуется", "HTTPS")
+Rel(admin, spa, "Модерирует", "HTTPS")
+Rel(spa, nginx, "Загружает страницы, вызывает API", "HTTP, JSON")
+Rel(nginx, api, "Проксирует /api/*", "HTTP")
+Rel(api, db, "Читает и записывает, транзакции", "SQL (pgx)")
+Rel(api, files, "Сохраняет загруженные фото", "файловая система")
+Rel(nginx, files, "Раздаёт /uploads/*", "файловая система")
+@enduml

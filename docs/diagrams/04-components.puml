@@ -1,0 +1,68 @@
+@startuml components
+!include _style.iuml
+title Компоненты API-сервера: модульный монолит со слоями
+skinparam componentStyle rectangle
+
+package "API-сервер (Go)" as Srv {
+  component "Middleware\nRecoverer → Logger → JWT" as MW
+  component "Роутер (internal/app)\n34 маршрута REST" as Router
+
+  package "auth" {
+    component "Handler · Service · Repository\nbcrypt, JWT, роли, блокировка" as Auth
+  }
+  package "property" {
+    component "Handler · Service · Repository\nпоиск, фото, избранное" as Prop
+  }
+  package "application" {
+    component "Handler · Service · PgStore\nApprove: InTx (Unit of Work)" as App
+  }
+  package "lease" {
+    component "Handler · Service · Repository\nграфик, оплата" as Lease
+  }
+  package "review" {
+    component "отзывы и рейтинг" as Review
+  }
+  package "maintenance" {
+    component "заявки на ремонт\nавтомат статусов" as Maint
+  }
+  package "notify" {
+    component "Notifier\nуведомления" as Notify
+  }
+  package "admin" {
+    component "сводка, блокировка,\nмодерация" as Admin
+  }
+  component "storage.Disk\nфайлы фотографий" as Storage
+  component "demo\nдемо-данные при пустой базе" as Demo
+}
+
+database "PostgreSQL\n10 таблиц" as DB
+folder "том uploads\n/data/uploads" as Files
+
+[Nginx] as Nginx
+Nginx --> MW : HTTP /api/*
+MW --> Router
+Router --> Auth
+Router --> Prop
+Router --> App
+Router --> Lease
+Router --> Review
+Router --> Maint
+Router --> Admin
+
+App ..> Lease : BuildSchedule()
+App ..> Notify
+Lease ..> Notify
+Review ..> Notify
+Maint ..> Notify
+Admin ..> Notify
+Prop --> Storage
+Storage --> Files
+
+Demo ..> Storage
+Srv --> DB : SQL через pgx: каждый модуль —\nсвой репозиторий, одобрение — одна транзакция
+
+note bottom of Notify
+  Модули зависят только от интерфейса Notifier;
+  уведомление отправляется после COMMIT
+end note
+@enduml

@@ -1,0 +1,775 @@
+openapi: 3.0.3
+info:
+  title: Квартал — API системы управления арендой
+  version: 1.0.0
+  description: |
+    REST API прототипа системы управления арендой недвижимости (курсовая работа).
+
+    Сквозной сценарий: арендодатель публикует объект → арендатор находит его и подаёт заявку →
+    арендодатель одобряет → создаются договор и график платежей → арендатор отмечает оплату.
+
+    Авторизация: получите токен через `/auth/login` или `/auth/register`, нажмите **Authorize**
+    и вставьте его. Токен действует 24 часа.
+
+    Все ошибки возвращаются в виде `{"error": "сообщение на русском языке"}`.
+servers:
+  - url: /api
+    description: Через Nginx (docker compose)
+
+tags:
+  - name: Пользователи
+  - name: Объекты
+  - name: Заявки
+  - name: Договоры и платежи
+  - name: Избранное
+  - name: Отзывы
+  - name: Ремонт
+  - name: Уведомления
+  - name: Администрирование
+  - name: Служебное
+
+paths:
+  /health:
+    get:
+      tags: [Служебное]
+      summary: Проверка работы сервиса и соединения с БД
+      responses:
+        "200":
+          description: Сервис работает
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, example: ok } } }
+        "503": { description: База данных недоступна }
+
+  /auth/register:
+    post:
+      tags: [Пользователи]
+      summary: Регистрация (ФТ-1)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterInput" }
+      responses:
+        "201":
+          description: Пользователь создан, выдан токен
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /auth/login:
+    post:
+      tags: [Пользователи]
+      summary: Вход по почте и паролю (ФТ-2)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginInput" }
+      responses:
+        "200":
+          description: Успешный вход
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /me:
+    get:
+      tags: [Пользователи]
+      summary: Профиль текущего пользователя
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Профиль
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /properties:
+    get:
+      tags: [Объекты]
+      summary: Поиск объявлений с фильтрами и постраничным выводом (ФТ-4)
+      parameters:
+        - { name: q, in: query, description: Поиск по заголовку, адресу и описанию, schema: { type: string }, example: балкон }
+        - { name: city, in: query, schema: { type: string }, example: Москва }
+        - { name: min_area, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: kind, in: query, schema: { type: string, enum: [apartment, room, house] } }
+        - { name: min_price, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: max_price, in: query, schema: { type: integer, minimum: 0 } }
+        - name: rooms
+          in: query
+          description: Список через запятую; 0 — студия, 4 — «4 и больше»
+          schema: { type: string, example: "1,2,4" }
+        - { name: sort, in: query, schema: { type: string, enum: [new, price_asc, price_desc, area_desc, rating], default: new } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: Страница результатов
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PropertyPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [Объекты]
+      summary: Публикация объекта (ФТ-6), только арендодатель
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PropertyInput" }
+      responses:
+        "201":
+          description: Объект создан
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Property" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /properties/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Объекты]
+      summary: Карточка объекта (ФТ-5)
+      responses:
+        "200":
+          description: Объект
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Property" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Объекты]
+      summary: Редактирование своего объекта (ФТ-7)
+      description: Поле `is_active` позволяет снова опубликовать снятый объект.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PropertyInput" }
+      responses:
+        "200":
+          description: Объект обновлён
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Property" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Объекты]
+      summary: Снятие своего объекта с публикации (ФТ-7)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Объект снят с публикации }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /my/properties:
+    get:
+      tags: [Объекты]
+      summary: Объекты текущего арендодателя с числом новых заявок
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Список объектов
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Property" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /cities:
+    get:
+      tags: [Объекты]
+      summary: Города с активными объявлениями (для фильтра)
+      responses:
+        "200":
+          description: Список городов
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CityCount" } }
+
+  /properties/{id}/applications:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Заявки]
+      summary: Подача заявки на объект (ФТ-8), только арендатор
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApplyInput" }
+      responses:
+        "201":
+          description: Заявка создана
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Application" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /applications:
+    get:
+      tags: [Заявки]
+      summary: Заявки пользователя (ФТ-9)
+      description: Арендатору — его заявки, арендодателю — заявки на его объекты (с телефоном арендатора).
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Список заявок
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Application" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /applications/{id}/approve:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Заявки]
+      summary: Одобрение заявки (ФТ-10, ФТ-11)
+      description: |
+        Выполняется в одной транзакции: заявка одобряется, создаются договор и график платежей,
+        объект снимается с публикации, остальные заявки на объект отклоняются.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Договор создан
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApproveResult" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /applications/{id}/reject:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Заявки]
+      summary: Отклонение заявки (ФТ-10)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Заявка отклонена }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /leases:
+    get:
+      tags: [Договоры и платежи]
+      summary: Договоры пользователя (ФТ-12)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Список договоров
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Lease" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /leases/{id}/payments:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Договоры и платежи]
+      summary: График платежей по договору (ФТ-12)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Платежи по возрастанию срока
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Payment" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /payments/{id}/pay:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Договоры и платежи]
+      summary: Отметка об оплате (ФТ-13), только арендатор по договору
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Платёж отмечен
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /properties/{id}/photos:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Объекты]
+      summary: Загрузка фотографии своего объекта (ФТ-14)
+      description: JPEG, PNG или WebP до 5 МБ, не больше 12 фото. Тип определяется по содержимому файла.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+      responses:
+        "201":
+          description: Фото сохранено
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Photo" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /photos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    delete:
+      tags: [Объекты]
+      summary: Удаление фотографии своего объекта
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Фото удалено }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /favorites:
+    get:
+      tags: [Избранное]
+      summary: Избранные объявления пользователя
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Список объектов
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Property" } }
+
+  /favorites/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [Избранное]
+      summary: Добавить объявление в избранное
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Добавлено }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Избранное]
+      summary: Убрать объявление из избранного
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Убрано }
+
+  /properties/{id}/reviews:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Отзывы]
+      summary: Отзывы об объекте (ФТ-16)
+      responses:
+        "200":
+          description: Отзывы, новые сверху
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Review" } }
+
+  /leases/{id}/review:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Отзывы]
+      summary: Отзыв арендатора по договору (ФТ-16)
+      description: Один отзыв на договор, только после начала аренды.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                text: { type: string, maxLength: 2000 }
+      responses:
+        "201": { description: Отзыв опубликован }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /maintenance:
+    get:
+      tags: [Ремонт]
+      summary: Заявки на ремонт (ФТ-15)
+      description: Арендатору — по его договорам, арендодателю — по его объектам.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Список заявок
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MaintenanceRequest" } }
+
+  /leases/{id}/maintenance:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Ремонт]
+      summary: Сообщить о поломке по действующему договору (ФТ-15)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, minLength: 3, maxLength: 120 }
+                description: { type: string, maxLength: 2000 }
+      responses:
+        "201": { description: Заявка создана }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /maintenance/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    patch:
+      tags: [Ремонт]
+      summary: Смена статуса арендодателем
+      description: Допустимые переходы — new → in_progress → done или new → done.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [in_progress, done] }
+      responses:
+        "204": { description: Статус изменён }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /notifications:
+    get:
+      tags: [Уведомления]
+      summary: Последние 50 уведомлений и число непрочитанных (ФТ-17)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Уведомления
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unread: { type: integer }
+                  items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+
+  /notifications/read:
+    post:
+      tags: [Уведомления]
+      summary: Отметить все уведомления прочитанными
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Готово }
+
+  /admin/stats:
+    get:
+      tags: [Администрирование]
+      summary: Сводка по системе (ФТ-18), только администратор
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Счётчики пользователей, объявлений, заявок, договоров, платежей }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/users:
+    get:
+      tags: [Администрирование]
+      summary: Список пользователей
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Пользователи с числом объектов и договоров }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/users/{id}/block:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Администрирование]
+      summary: Заблокировать или разблокировать пользователя
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { blocked: { type: boolean } } }
+      responses:
+        "204": { description: Готово; заблокированный не сможет войти }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/properties/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    delete:
+      tags: [Администрирование]
+      summary: Снять объявление с публикации (модерация)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Снято, владелец получил уведомление }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+
+  responses:
+    BadRequest:
+      description: Неверные входные данные
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Не выполнен вход или токен недействителен
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: Недостаточно прав (чужой объект, не та роль)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Ресурс не найден
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: Действие противоречит текущему состоянию (повторная заявка, заявка уже рассмотрена)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: заявка уже рассмотрена }
+
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        phone: { type: string }
+        role: { type: string, enum: [tenant, landlord, admin] }
+        is_blocked: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    RegisterInput:
+      type: object
+      required: [email, password, full_name, phone, role]
+      properties:
+        email: { type: string, format: email, example: anna@example.ru }
+        password: { type: string, minLength: 8, example: secret123 }
+        full_name: { type: string, example: Анна Смирнова }
+        phone: { type: string, example: "+7 999 123-45-67" }
+        role: { type: string, enum: [tenant, landlord] }
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    AuthResult:
+      type: object
+      properties:
+        token: { type: string, description: JWT HS256, срок действия 24 ч }
+        user: { $ref: "#/components/schemas/User" }
+
+    PropertyInput:
+      type: object
+      required: [title, kind, city, address, rooms, area_m2, price_month]
+      properties:
+        title: { type: string, minLength: 5, maxLength: 120, example: Светлая двушка у метро }
+        description: { type: string, maxLength: 3000 }
+        kind: { type: string, enum: [apartment, room, house] }
+        city: { type: string, example: Москва }
+        address: { type: string, example: "ул. Лесная, 12" }
+        rooms: { type: integer, minimum: 0, maximum: 20, description: 0 — студия }
+        area_m2: { type: number, example: 54.5 }
+        floor: { type: integer, nullable: true, example: 5 }
+        price_month: { type: integer, minimum: 1000, maximum: 10000000, example: 45000 }
+        is_active: { type: boolean, description: Только при редактировании }
+
+    Property:
+      allOf:
+        - $ref: "#/components/schemas/PropertyInput"
+        - type: object
+          properties:
+            id: { type: integer, format: int64 }
+            owner_id: { type: integer, format: int64 }
+            owner_name: { type: string }
+            is_active: { type: boolean }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+            pending_applications: { type: integer, description: Только в /my/properties }
+            cover_url: { type: string, description: Первая фотография или пустая строка }
+            photo_count: { type: integer }
+            rating_avg: { type: number, nullable: true, example: 4.6 }
+            review_count: { type: integer }
+            photos: { type: array, items: { $ref: "#/components/schemas/Photo" }, description: Только в карточке объекта }
+
+    PropertyPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Property" } }
+        total: { type: integer }
+        page: { type: integer }
+        per_page: { type: integer }
+
+    CityCount:
+      type: object
+      properties:
+        city: { type: string }
+        count: { type: integer }
+
+    ApplyInput:
+      type: object
+      required: [desired_start, months]
+      properties:
+        desired_start: { type: string, format: date, example: "2026-12-01" }
+        months: { type: integer, minimum: 1, maximum: 36, example: 11 }
+        message: { type: string, maxLength: 1000 }
+
+    Application:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        property_id: { type: integer, format: int64 }
+        property_title: { type: string }
+        property_city: { type: string }
+        property_address: { type: string }
+        price_month: { type: integer }
+        tenant_id: { type: integer, format: int64 }
+        tenant_name: { type: string }
+        tenant_phone: { type: string }
+        message: { type: string }
+        desired_start: { type: string, format: date }
+        months: { type: integer }
+        status: { type: string, enum: [pending, approved, rejected] }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time, nullable: true }
+        lease_id: { type: integer, format: int64, nullable: true }
+
+    ApproveResult:
+      type: object
+      properties:
+        application_id: { type: integer, format: int64 }
+        lease_id: { type: integer, format: int64 }
+        payments: { type: integer, description: Сколько платежей в графике }
+        rejected_others: { type: integer, description: Сколько других заявок отклонено автоматически }
+
+    Lease:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        application_id: { type: integer, format: int64 }
+        property_id: { type: integer, format: int64 }
+        property_title: { type: string }
+        property_city: { type: string }
+        property_address: { type: string }
+        tenant_id: { type: integer, format: int64 }
+        tenant_name: { type: string }
+        tenant_phone: { type: string }
+        landlord_id: { type: integer, format: int64 }
+        landlord_name: { type: string }
+        landlord_phone: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        price_month: { type: integer }
+        status: { type: string, enum: [active, finished] }
+        payments_total: { type: integer }
+        payments_paid: { type: integer }
+        next_due_date: { type: string, format: date, nullable: true }
+        overdue_count: { type: integer, description: Просроченные платежи }
+        review_id: { type: integer, format: int64, nullable: true, description: Отзыв арендатора по договору }
+        created_at: { type: string, format: date-time }
+
+    Photo:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        url: { type: string, example: /uploads/properties/12/3fa9c1e04b7d.jpg }
+
+    Review:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        text: { type: string }
+        author_name: { type: string }
+        created_at: { type: string, format: date-time }
+
+    MaintenanceRequest:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        lease_id: { type: integer, format: int64 }
+        property_id: { type: integer, format: int64 }
+        property_title: { type: string }
+        property_address: { type: string }
+        tenant_name: { type: string }
+        tenant_phone: { type: string }
+        title: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [new, in_progress, done] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        text: { type: string }
+        link: { type: string, description: Путь в веб-клиенте, например /leases }
+        is_read: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    Payment:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        lease_id: { type: integer, format: int64 }
+        due_date: { type: string, format: date }
+        amount: { type: integer }
+        paid_at: { type: string, format: date-time, nullable: true }
+        overdue: { type: boolean, description: Срок прошёл, а оплаты нет }

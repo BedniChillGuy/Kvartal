@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Квартал — аренда квартир, комнат и домов</title>
+  <meta name="description" content="Учебный прототип системы управления арендой недвижимости">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Cpath d='M8 16l8-7 8 7v8h-5v-5h-6v5H8z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-row">
+      <a href="#/" class="logo" aria-label="Квартал — на главную">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="32" height="32"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M8 16l8-7 8 7v8h-5v-5h-6v5H8z" fill="#fff"/></svg>
+        </span>
+        <span class="logo-text">Квартал</span>
+      </a>
+      <button class="nav-toggle" id="nav-toggle" aria-label="Меню" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="nav" id="nav"></nav>
+    </div>
+  </header>
+
+  <main id="app" class="container" tabindex="-1"></main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <div>
+        <strong>Квартал</strong> — учебный прототип системы управления арендой недвижимости.
+        <div class="muted">Курсовая работа по дисциплине «Архитектура клиент-серверных приложений», РТУ МИРЭА, 2026.</div>
+      </div>
+      <div class="footer-links">
+        <a href="/swagger/" target="_blank" rel="noopener">Документация API</a>
+        <a href="/api/health" target="_blank" rel="noopener">Состояние сервиса</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

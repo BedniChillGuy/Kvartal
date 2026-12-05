@@ -1,0 +1,34 @@
+' Общий стиль всех диаграмм проекта.
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 10
+skinparam BackgroundColor #FFFFFF
+skinparam ArrowColor #44526A
+skinparam ArrowFontSize 12
+skinparam ArrowFontColor #44526A
+skinparam TitleFontSize 16
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #E0B84D
+skinparam ActorBorderColor #1F5EFF
+skinparam ActorBackgroundColor #E8EFFF
+skinparam UsecaseBorderColor #1F5EFF
+skinparam UsecaseBackgroundColor #E8EFFF
+skinparam RectangleBorderColor #44526A
+skinparam ComponentBorderColor #1F5EFF
+skinparam ComponentBackgroundColor #E8EFFF
+skinparam DatabaseBorderColor #12965A
+skinparam DatabaseBackgroundColor #E3F6EC
+skinparam PackageBorderColor #7A869A
+skinparam NodeBorderColor #44526A
+skinparam NodeBackgroundColor #F4F6FA
+skinparam ParticipantBorderColor #1F5EFF
+skinparam ParticipantBackgroundColor #E8EFFF
+skinparam SequenceLifeLineBorderColor #7A869A
+skinparam EntityBorderColor #1F5EFF
+skinparam EntityBackgroundColor #FFFFFF
+skinparam StateBorderColor #1F5EFF
+skinparam StateBackgroundColor #E8EFFF
+skinparam ActivityBorderColor #1F5EFF
+skinparam ActivityBackgroundColor #E8EFFF

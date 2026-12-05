@@ -25,11 +25,21 @@ func (d *Disk) SavePhoto(propertyID int64, ext string, data []byte) (string, err
 		return "", err
 	}
 	name := hex.EncodeToString(buf) + ext
+	return name, d.writePhoto(propertyID, name, data)
+}
+
+// SaveDemoPhoto uses a stable, separate name so a retry can reuse the same file.
+func (d *Disk) SaveDemoPhoto(propertyID int64, sourceName string, data []byte) (string, error) {
+	name := "demo-v1-" + filepath.Base(sourceName)
+	return name, d.writePhoto(propertyID, name, data)
+}
+
+func (d *Disk) writePhoto(propertyID int64, name string, data []byte) error {
 	dir := filepath.Join(d.dir, "properties", fmt.Sprint(propertyID))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
+		return err
 	}
-	return name, os.WriteFile(filepath.Join(dir, name), data, 0o644)
+	return os.WriteFile(filepath.Join(dir, name), data, 0o644)
 }
 
 // RemovePhoto удаляет файл; отсутствие файла ошибкой не считается.

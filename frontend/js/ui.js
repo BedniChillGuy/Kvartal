@@ -93,7 +93,7 @@ export function factsLine(p) {
   return parts.join(' · ');
 }
 
-// Фотография объекта: обложка, если она загружена, иначе — рисованная заглушка.
+// Фотография объекта: обложка, если она загружена, иначе — помеченная иллюстрация.
 export function photo(p, size = 'card') {
   if (p.cover_url) {
     return h('div', { class: `photo photo-${size}` },
@@ -115,29 +115,20 @@ export function rating(p, { compact = false } = {}) {
 
 export const stars = (n) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
 
-// Заглушка вместо фотографии: цвет и рисунок зависят от id и типа объекта.
-// SVG собирается только из чисел и констант, пользовательских данных в нём нет.
+const placeholderImages = {
+  apartment: 'apartment.jpg',
+  house: 'house.jpg',
+  room: 'room.jpg',
+};
+
 function placeholder(p, size) {
-  const hue = (p.id * 47) % 360;
-  const building = {
-    apartment: '<rect x="70" y="40" width="60" height="90" rx="3" fill="#fff" opacity=".95"/>' +
-      [0, 1, 2, 3].map((r) => [0, 1, 2].map((c) => `<rect x="${78 + c * 17}" y="${50 + r * 19}" width="10" height="11" rx="1.5" fill="hsl(${hue},55%,62%)"/>`).join('')).join('') +
-      '<rect x="92" y="114" width="16" height="16" fill="hsl(' + hue + ',45%,45%)"/>',
-    room: '<rect x="55" y="60" width="90" height="62" rx="4" fill="#fff" opacity=".95"/><rect x="66" y="88" width="50" height="22" rx="4" fill="hsl(' + hue + ',55%,62%)"/><rect x="66" y="80" width="14" height="14" rx="3" fill="hsl(' + hue + ',45%,48%)"/><rect x="120" y="70" width="16" height="22" rx="2" fill="hsl(' + hue + ',40%,80%)"/>',
-    house: '<path d="M60 82 L100 50 L140 82 V130 H60 Z" fill="#fff" opacity=".95"/><rect x="90" y="102" width="20" height="28" fill="hsl(' + hue + ',45%,45%)"/><rect x="68" y="92" width="14" height="14" rx="1.5" fill="hsl(' + hue + ',55%,62%)"/><rect x="118" y="92" width="14" height="14" rx="1.5" fill="hsl(' + hue + ',55%,62%)"/>',
-  }[p.kind] || '';
-  const el = h('div', { class: `photo photo-${size}`, role: 'img', 'aria-label': 'Фотография объекта появится позже' });
-  el.innerHTML = `<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><linearGradient id="g${p.id}${size}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(${hue},70%,78%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360},65%,60%)"/>
-    </linearGradient></defs>
-    <rect width="200" height="150" fill="url(#g${p.id}${size})"/>
-    <circle cx="160" cy="34" r="14" fill="#fff" opacity=".35"/>
-    <rect y="130" width="200" height="20" fill="#fff" opacity=".25"/>
-    ${building}
-  </svg>`;
-  return el;
+  const name = placeholderImages[p.kind] || placeholderImages.apartment;
+  const src = new URL(`../images/placeholders/${name}`, import.meta.url).href;
+  return h('div', { class: `photo photo-${size}` },
+    h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }),
+    h('span', { class: 'photo-count' }, 'Нет фото объекта'));
 }
+
 
 export function toast(message, type = 'ok') {
   const el = h('div', { class: `toast toast-${type}`, role: type === 'error' ? 'alert' : 'status' }, message);

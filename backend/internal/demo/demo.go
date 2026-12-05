@@ -30,7 +30,7 @@ const (
 	propertiesCount = 300
 	landlordsCount  = 12
 	tenantsCount    = 30
-	imageVariants   = 12 // вариантов каждой сцены; файлы у каждого объекта свои
+	imageVariants   = 12 // диапазон сохранён для воспроизводимости остальных демо-данных
 )
 
 // SeedIfEmpty создаёт демо-данные, если в базе ещё нет пользователей.
@@ -40,10 +40,10 @@ func SeedIfEmpty(ctx context.Context, pool *pgxpool.Pool, files *storage.Disk) e
 		return err
 	}
 	if users > 0 {
-		return nil
+		return refreshSeedPhotos(ctx, pool, files)
 	}
 	started := time.Now()
-	slog.Info("база пуста — создаю демо-данные (около минуты)")
+	slog.Info("база пуста — создаю демо-данные")
 	if err := seed(ctx, pool, files); err != nil {
 		return fmt.Errorf("демо-данные: %w", err)
 	}
@@ -136,16 +136,6 @@ func seed(ctx context.Context, pool *pgxpool.Pool, files *storage.Disk) (err err
 		tenants[i] = user("tenant", i, "tenant", 17)
 	}
 
-	// ---------- Картинки ----------
-	images := map[string][][]byte{}
-	for name, draw := range sceneFuncs {
-		for v := 0; v < imageVariants; v++ {
-			c := newCanvas(rand.New(rand.NewPCG(uint64(v), uint64(len(name)*31))))
-			draw(c)
-			images[name] = append(images[name], c.jpeg())
-		}
-	}
-
 	// ---------- Объявления ----------
 	props := make([]*prop, propertiesCount)
 	for i := range props {
@@ -158,8 +148,11 @@ func seed(ctx context.Context, pool *pgxpool.Pool, files *storage.Disk) (err err
 			landlords[owner], in.title, in.description, in.kind, in.city, in.address, in.rooms, in.area, in.floor,
 			in.price, created)
 		for pos, scene := range sceneNames(in.kind, in.rooms) {
-			variants := images[scene]
-			name, err := s.files.SavePhoto(id, ".jpg", variants[s.r.IntN(len(variants))])
+			data, err := scenePhoto(scene, s.r.IntN(imageVariants))
+			if err != nil {
+				return err
+			}
+			name, err := s.files.SaveDemoPhoto(id, fmt.Sprintf("%d.jpg", pos), data)
 			if err != nil {
 				return err
 			}
@@ -501,12 +494,7 @@ func capitalize(s string) string {
 
 // ---------- Сцены для фотографий ----------
 
-var sceneFuncs = map[string]func(*canvas){
-	"facade": (*canvas).facade, "house": (*canvas).house, "living": (*canvas).living,
-	"bedroom": (*canvas).bedroom, "kitchen": (*canvas).kitchen, "bathroom": (*canvas).bathroom,
-}
-
-// sceneNames — какие «фотографии» нужны объекту: фасад, затем комнаты.
+// sceneNames — виды объекта для демонстрационной галереи.
 func sceneNames(kind string, rooms int) []string {
 	switch kind {
 	case "house":
